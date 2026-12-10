@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColonistCoach</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <img src="icons/icon-48.png" alt="" class="logo" />
+      <div class="header-text">
+        <div class="title-row">
+          <h1>ColonistCoach</h1>
+          <span class="version-badge">v5.0</span>
+        </div>
+        <p id="status-text" class="status">Checking tab…</p>
+      </div>
+    </header>
+
+    <section id="game-controls" class="card controls hidden">
+      <button id="btn-fullscreen" class="btn btn-primary" type="button">
+        Enter Fullscreen
+      </button>
+      <div class="btn-row">
+        <button id="btn-theater" class="btn btn-secondary" type="button">
+          Theater Mode
+        </button>
+        <button id="btn-panel" class="btn btn-secondary" type="button">
+          Show Ranks &amp; Devs
+        </button>
+      </div>
+      <p class="shortcut-hint">
+        <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> Fullscreen ·
+        <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> Ranks &amp; Devs
+      </p>
+    </section>
+
+    <section id="non-game-controls" class="card controls hidden">
+      <p class="notice">Open <strong>colonist.io</strong> to use fullscreen, ranks &amp; dev cards, and replay controls.</p>
+      <button id="btn-open-colonist" class="btn btn-primary" type="button">
+        Open Colonist.io
+      </button>
+    </section>
+
+    <section class="card hub-card">
+      <div class="hub-row">
+        <div>
+          <h2 class="hub-title">Replay &amp; LLM Coach</h2>
+          <p id="replay-count-text" class="hub-sub">Loading saved games…</p>
+        </div>
+        <button id="btn-open-replays" class="btn btn-secondary btn-compact" type="button">
+          Open Hub
+        </button>
+      </div>
+    </section>
+
+    <section class="card settings">
+      <h2>Preferences</h2>
+      <label class="toggle">
+        <span>Show Ranks &amp; Devs pop-out tab</span>
+        <input type="checkbox" id="opt-show-panel" />
+      </label>
+      <label class="toggle">
+        <span>Dock ranks beside player cards</span>
+        <input type="checkbox" id="opt-dock-ranks" />
+      </label>
+      <label class="toggle">
+        <span>Auto-record games for replay</span>
+        <input type="checkbox" id="opt-auto-record" />
+      </label>
+      <label class="toggle">
+        <span>Show fullscreen button on page</span>
+        <input type="checkbox" id="opt-show-button" />
+      </label>
+      <label class="toggle">
+        <span>Hide ad containers</span>
+        <input type="checkbox" id="opt-hide-ads" />
+      </label>
+      <label class="toggle">
+        <span>Auto-enable theater mode</span>
+        <input type="checkbox" id="opt-auto-theater" />
+      </label>
+    </section>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

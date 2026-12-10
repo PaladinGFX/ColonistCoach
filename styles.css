@@ -1,0 +1,658 @@
+/* Colonist.io Fullscreen, Ranks, Unplayed Dev Cards & Replay Coach — Meta Astryx Dark Mode */
+
+html.colonist-fs-active,
+html.colonist-fs-active body,
+html:fullscreen,
+html:fullscreen body,
+html:-moz-full-screen,
+html:-moz-full-screen body {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  overflow: hidden !important;
+  background-color: #111112 !important;
+}
+
+/* Hide Colonist & embedded ad slots whenever ad hiding is enabled */
+html.colonist-fs-hide-ads #in_game_ad_left,
+html.colonist-fs-hide-ads #in_game_ad_right,
+html.colonist-fs-hide-ads .adsbyvli,
+html.colonist-fs-hide-ads ins.adsbygoogle,
+html.colonist-fs-hide-ads iframe[src*="doubleclick"],
+html.colonist-fs-hide-ads iframe[src*="googlesyndication"],
+html.colonist-fs-hide-ads iframe[id*="google_ads"],
+html.colonist-fs-hide-ads [id^="div-gpt-ad"],
+html.colonist-fs-hide-ads [class*="ad-banner"],
+html.colonist-fs-hide-ads [class*="ad_banner"],
+html.colonist-fs-hide-ads [id*="ad-container"],
+html.colonist-fs-hide-ads [id*="ad_container"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Astryx Neutral Dark Design Tokens */
+#colonist-fs-fab,
+#colonist-panel-root {
+  --ax-font-sans: "Figtree", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ax-bg-body: #111112;
+  --ax-bg-surface: rgba(24, 24, 27, 0.96);
+  --ax-bg-raised: #222226;
+  --ax-bg-muted: #141416;
+  --ax-bg-hover: #2c2c32;
+  --ax-border-subtle: rgba(255, 255, 255, 0.08);
+  --ax-border-default: rgba(255, 255, 255, 0.13);
+  --ax-border-strong: rgba(255, 255, 255, 0.22);
+  --ax-text-primary: #f4f4f6;
+  --ax-text-secondary: #a1a1aa;
+  --ax-text-muted: #63636e;
+  --ax-accent: #2694fe;
+  --ax-accent-hover: #4ba6ff;
+  --ax-accent-soft: rgba(38, 148, 254, 0.14);
+  --ax-accent-border: rgba(38, 148, 254, 0.42);
+  --ax-radius-container: 12px;
+  --ax-radius-control: 8px;
+  --ax-radius-item: 6px;
+  --ax-radius-pill: 999px;
+}
+
+/* Floating Fullscreen Toggle Button */
+#colonist-fs-fab {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-control);
+  background: rgba(24, 24, 27, 0.84);
+  color: var(--ax-text-primary);
+  font-family: var(--ax-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  opacity: 0.48;
+  transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+  user-select: none;
+}
+
+#colonist-fs-fab:hover,
+#colonist-fs-fab:focus-visible {
+  opacity: 1;
+  background: var(--ax-bg-raised);
+  border-color: var(--ax-border-strong);
+  transform: translateY(-1px);
+  outline: 2px solid var(--ax-accent);
+  outline-offset: 2px;
+}
+
+#colonist-fs-fab.colonist-fs-hidden {
+  display: none !important;
+}
+
+#colonist-fs-fab svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+#colonist-fs-fab .colonist-fs-label {
+  display: none;
+}
+
+#colonist-fs-fab:hover .colonist-fs-label {
+  display: inline;
+}
+
+/* Left-Side Pop-Out Ranks & Unplayed Dev Cards Drawer */
+#colonist-panel-root {
+  position: fixed;
+  top: 20%;
+  left: 0;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  transform: translateX(calc(-100% + 26px));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  font-family: var(--ax-font-sans);
+  color: var(--ax-text-primary);
+  user-select: none;
+}
+
+#colonist-panel-root.colonist-cc-open {
+  transform: translateX(0);
+}
+
+#colonist-panel-root.colonist-cc-disabled {
+  display: none !important;
+}
+
+#colonist-panel-box {
+  width: 320px;
+  max-width: calc(100vw - 36px);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ax-bg-surface);
+  border: 1px solid var(--ax-border-default);
+  border-left: none;
+  border-radius: 0 var(--ax-radius-container) var(--ax-radius-container) 0;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#colonist-panel-root.colonist-cc-open #colonist-panel-box {
+  pointer-events: auto;
+}
+
+.colonist-cc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid var(--ax-border-subtle);
+  background: var(--ax-bg-muted);
+}
+
+.colonist-cc-title-wrap {
+  min-width: 0;
+}
+
+.colonist-cc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.colonist-cc-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ax-text-primary);
+}
+
+.colonist-cc-status {
+  font-size: 11px;
+  color: var(--ax-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.colonist-rec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+
+.colonist-rec-badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: colonistRecPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes colonistRecPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.colonist-cc-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.colonist-cc-icon-btn {
+  border: 1px solid var(--ax-border-default);
+  border-radius: var(--ax-radius-item);
+  background: var(--ax-bg-raised);
+  color: var(--ax-text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.colonist-cc-icon-btn:hover {
+  background: var(--ax-bg-hover);
+  border-color: var(--ax-border-strong);
+}
+
+.colonist-cc-icon-btn:focus-visible,
+.colonist-replay-open-btn:focus-visible,
+#colonist-panel-tab:focus-visible {
+  outline: 2px solid var(--ax-accent);
+  outline-offset: 1px;
+}
+
+#colonist-panel-body {
+  padding: 9px 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.colonist-cc-section-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ax-text-secondary);
+}
+
+.colonist-cc-empty-inline {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ax-text-muted);
+  padding: 4px 2px;
+}
+
+/* 4-Player Ranked & MMR section */
+.colonist-cc-ranks,
+.colonist-cc-used-devs {
+  padding: 8px 9px;
+  border-radius: var(--ax-radius-control);
+  background: var(--ax-bg-muted);
+  border: 1px solid var(--ax-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.colonist-cc-ranks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.colonist-cc-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--ax-radius-item);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 11.5px;
+}
+
+.colonist-cc-rank-row.colonist-cc-row-local {
+  background: var(--ax-accent-soft);
+  box-shadow: inset 2px 0 0 var(--ax-accent);
+}
+
+.colonist-cc-rank-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.colonist-cc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.colonist-cc-rank-name {
+  color: var(--ax-text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.colonist-cc-rank-val {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.colonist-cc-rank-tier {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: var(--ax-radius-pill);
+  border: 1px solid var(--ax-border-default);
+  background: var(--ax-bg-raised);
+  color: var(--ax-text-primary);
+  line-height: 1.2;
+}
+
+.colonist-cc-tier-grandmaster {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+}
+.colonist-cc-tier-master {
+  color: #d8b4fe;
+  border-color: rgba(192, 132, 252, 0.45);
+  background: rgba(168, 85, 247, 0.14);
+}
+.colonist-cc-tier-diamond {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.14);
+}
+.colonist-cc-tier-platinum {
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.42);
+  background: rgba(20, 184, 166, 0.14);
+}
+.colonist-cc-tier-gold {
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.42);
+  background: rgba(245, 158, 11, 0.14);
+}
+.colonist-cc-tier-silver {
+  color: #e4e4e7;
+  border-color: rgba(212, 212, 216, 0.32);
+  background: rgba(161, 161, 170, 0.14);
+}
+.colonist-cc-tier-bronze {
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.4);
+  background: rgba(234, 88, 12, 0.14);
+}
+.colonist-cc-tier-unranked {
+  color: var(--ax-text-secondary);
+  border-color: var(--ax-border-subtle);
+  background: var(--ax-bg-raised);
+}
+
+.colonist-cc-rank-mmr {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ax-accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.colonist-cc-rank-muted {
+  font-size: 10.5px;
+  color: var(--ax-text-muted);
+}
+
+/* Unplayed Dev Cards Grid */
+.colonist-cc-dev-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.colonist-cc-dev-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 3px;
+  border-radius: var(--ax-radius-item);
+  background: var(--ax-bg-raised);
+  border: 1px solid var(--ax-border-default);
+}
+
+.colonist-cc-dev-pill.colonist-cc-dev-pill-active {
+  border-color: var(--ax-accent-border);
+  background: var(--ax-accent-soft);
+}
+
+.colonist-cc-dev-pill.colonist-cc-dev-pill-empty {
+  opacity: 0.42;
+  border-color: rgba(239, 68, 68, 0.38);
+}
+
+.colonist-cc-dev-pill svg {
+  width: 15px;
+  height: 15px;
+}
+
+.colonist-cc-dev-name {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ax-text-secondary);
+  line-height: 1;
+}
+
+.colonist-cc-dev-count {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ax-text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.colonist-cc-dev-sub {
+  font-size: 8.5px;
+  color: var(--ax-text-muted);
+  line-height: 1;
+}
+
+/* Drawer Footer */
+.colonist-cc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px 7px 12px;
+  font-size: 10px;
+  color: var(--ax-text-muted);
+  border-top: 1px solid var(--ax-border-subtle);
+  background: var(--ax-bg-muted);
+}
+
+.colonist-replay-open-btn {
+  border: 1px solid var(--ax-accent-border);
+  border-radius: var(--ax-radius-item);
+  background: var(--ax-accent-soft);
+  color: var(--ax-accent-hover);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 9px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.colonist-replay-open-btn:hover {
+  background: rgba(38, 148, 254, 0.24);
+  border-color: var(--ax-accent);
+  color: var(--ax-text-primary);
+}
+
+/* Edge Pull Tab */
+#colonist-panel-tab {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 26px;
+  min-height: 86px;
+  padding: 8px 3px;
+  border: 1px solid var(--ax-border-default);
+  border-left: none;
+  border-radius: 0 var(--ax-radius-control) var(--ax-radius-control) 0;
+  background: rgba(20, 20, 22, 0.94);
+  color: var(--ax-text-primary);
+  font-family: var(--ax-font-sans);
+  cursor: pointer;
+  box-shadow: 4px 6px 16px rgba(0, 0, 0, 0.45);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#colonist-panel-tab:hover {
+  background: var(--ax-bg-raised);
+  border-color: var(--ax-border-strong);
+}
+
+#colonist-panel-tab svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ax-accent-hover);
+  flex-shrink: 0;
+}
+
+.colonist-cc-tab-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ax-text-secondary);
+}
+
+.colonist-cc-tab-badge {
+  min-width: 16px;
+  padding: 1px 3px;
+  border-radius: var(--ax-radius-pill);
+  background: var(--ax-accent-soft);
+  border: 1px solid var(--ax-accent-border);
+  color: var(--ax-accent-hover);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.colonist-cc-hidden {
+  display: none !important;
+}
+
+/* Optional Docked Ranks Next to Right-Side Player Cards */
+#colonist-rank-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483640;
+  font-family: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#colonist-rank-overlay.colonist-rank-overlay-hidden {
+  display: none !important;
+}
+
+.colonist-docked-rank {
+  position: fixed;
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px 3px;
+  border-radius: 8px;
+  background: rgba(19, 19, 22, 0.90);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 3px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  color: #f4f4f6;
+  text-align: center;
+  user-select: none;
+  overflow: hidden;
+}
+
+.colonist-docked-rank.colonist-docked-local {
+  background: rgba(24, 28, 38, 0.94);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(38, 148, 254, 0.28);
+}
+
+.colonist-docked-tier {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.colonist-docked-mmr {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #f4f4f6;
+  font-variant-numeric: tabular-nums;
+}
+
+.colonist-docked-sub {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #71717a;
+  line-height: 1;
+}
+
+.colonist-docked-compact .colonist-docked-sub {
+  display: none;
+}
+
+.colonist-docked-muted {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #71717a;
+}
+
+.colonist-docked-tier-grandmaster { border-left-color: #f87171; }
+.colonist-docked-tier-grandmaster .colonist-docked-tier { color: #fca5a5; }
+.colonist-docked-tier-master { border-left-color: #c084fc; }
+.colonist-docked-tier-master .colonist-docked-tier { color: #d8b4fe; }
+.colonist-docked-tier-diamond { border-left-color: #38bdf8; }
+.colonist-docked-tier-diamond .colonist-docked-tier { color: #7dd3fc; }
+.colonist-docked-tier-platinum { border-left-color: #2dd4bf; }
+.colonist-docked-tier-platinum .colonist-docked-tier { color: #5eead4; }
+.colonist-docked-tier-gold { border-left-color: #fbbf24; }
+.colonist-docked-tier-gold .colonist-docked-tier { color: #fcd34d; }
+.colonist-docked-tier-silver { border-left-color: #d4d4d8; }
+.colonist-docked-tier-silver .colonist-docked-tier { color: #e4e4e7; }
+.colonist-docked-tier-bronze { border-left-color: #fb923c; }
+.colonist-docked-tier-bronze .colonist-docked-tier { color: #fdba74; }
+.colonist-docked-tier-unranked { border-left-color: #52525b; }
+.colonist-docked-tier-unranked .colonist-docked-tier { color: #a1a1aa; }
+.colonist-docked-tier-bot,
+.colonist-docked-tier-muted { border-left-color: #3f3f46; }

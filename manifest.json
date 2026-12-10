@@ -1,0 +1,88 @@
+{
+  "manifest_version": 3,
+  "name": "ColonistCoach",
+  "version": "5.0",
+  "description": "Play Colonist.io in ad-free fullscreen with a pop-out 4P Ranks & Unplayed Dev Cards drawer, plus automatic game replays for coaching analysis.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "colonistcoach@paladingfx.addon",
+      "strict_min_version": "140.0",
+      "update_url": "https://raw.githubusercontent.com/PaladinGFX/colonistcoach/main/updates.json",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "*://colonist.io/*",
+    "*://*.colonist.io/*"
+  ],
+  "background": {
+    "scripts": [
+      "replay-db.js",
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "ColonistCoach",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://colonist.io/*",
+        "*://*.colonist.io/*"
+      ],
+      "js": [
+        "ws-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "*://colonist.io/*",
+        "*://*.colonist.io/*"
+      ],
+      "js": [
+        "match-tracker.js",
+        "replay-engine.js",
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-fullscreen": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Toggle Colonist.io Fullscreen"
+    },
+    "toggle-counter": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "Toggle Colonist.io Ranks & Unplayed Devs Panel"
+    }
+  }
+}

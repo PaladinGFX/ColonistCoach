@@ -1,0 +1,140 @@
+name: Sign & Release Firefox Extension
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - manifest.json
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate manifest & JavaScript syntax
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json', 'utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('updates.json', 'utf8'))"
+          for f in background.js ws-hook.js replay-engine.js replay-db.js match-tracker.js content.js popup.js replay.js scripts/set-github-repo.js scripts/update-feed.js; do
+            node --check "$f"
+          done
+
+      - name: Read version & check release state
+        id: meta
+        run: |
+          node -e '
+            const fs = require("fs");
+            const m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            const u = JSON.parse(fs.readFileSync("updates.json", "utf8"));
+            const version = m.version;
+            const addonId = m.browser_specific_settings.gecko.id;
+            const list = (u.addons && u.addons[addonId] && u.addons[addonId].updates) || [];
+            const exists = list.some((x) => String(x.version) === String(version));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nalready_published=${exists}\n`);
+          '
+          echo "Detected version: ${{ steps.meta.outputs.version }}"
+
+      - name: Sync update_url in manifest.json
+        if: steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+        run: |
+          node -e '
+            const fs = require("fs");
+            const repo = process.env.GITHUB_REPOSITORY;
+            const m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            const expected = `https://raw.githubusercontent.com/${repo}/main/updates.json`;
+            if (m.browser_specific_settings?.gecko && m.browser_specific_settings.gecko.update_url !== expected) {
+              m.browser_specific_settings.gecko.update_url = expected;
+              fs.writeFileSync("manifest.json", JSON.stringify(m, null, 2) + "\n", "utf8");
+              console.log("Synced manifest.json update_url ->", expected);
+            }
+          '
+
+      - name: Sign unlisted XPI with Mozilla AMO
+        id: sign
+        if: (steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != ''
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          mkdir -p web-ext-artifacts
+          npx --yes web-ext sign \
+            --channel=unlisted \
+            --source-dir=. \
+            --artifacts-dir=web-ext-artifacts \
+            --api-key="$AMO_JWT_ISSUER" \
+            --api-secret="$AMO_JWT_SECRET" \
+            --ignore-files ".github/**" "scripts/**" "updates.json" "README.md" ".gitignore" "*.xpi"
+          SIGNED_FILE=$(ls -t web-ext-artifacts/*.xpi | head -n 1)
+          TARGET_FILE="web-ext-artifacts/colonistcoach-${{ steps.meta.outputs.version }}.xpi"
+          if [ "$SIGNED_FILE" != "$TARGET_FILE" ]; then
+            mv "$SIGNED_FILE" "$TARGET_FILE"
+          fi
+          echo "xpi_path=$TARGET_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Update updates.json feed
+        if: steps.sign.outputs.xpi_path != ''
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/colonistcoach-${VERSION}.xpi"
+          node scripts/update-feed.js \
+            --version "$VERSION" \
+            --url "$DOWNLOAD_URL" \
+            --file "${{ steps.sign.outputs.xpi_path }}"
+
+      - name: Publish GitHub Release
+        if: steps.sign.outputs.xpi_path != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.meta.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.sign.outputs.xpi_path }}" --clobber
+          else
+            gh release create "$TAG" "${{ steps.sign.outputs.xpi_path }}" \
+              --title "ColonistCoach $TAG" \
+              --notes "Automated signed unlisted Firefox extension release for v${{ steps.meta.outputs.version }}."
+          fi
+
+      - name: Commit updated feed back to main
+        if: steps.sign.outputs.xpi_path != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json updates.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update feed for v${{ steps.meta.outputs.version }} [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Build unsigned XPI artifact when AMO secrets are missing
+        if: (steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && (secrets.AMO_JWT_ISSUER == '' || secrets.AMO_JWT_SECRET == '')
+        run: |
+          echo "::notice::AMO_JWT_ISSUER and/or AMO_JWT_SECRET secrets are not set yet. Built unsigned XPI only; add both secrets from addons.mozilla.org API credentials to enable auto-signing & Firefox auto-updates."
+          npx --yes web-ext build \
+            --source-dir=. \
+            --artifacts-dir=web-ext-artifacts \
+            --overwrite-dest \
+            --ignore-files ".github/**" "scripts/**" "updates.json" "README.md" ".gitignore" "*.xpi"
+
+      - name: Upload unsigned fallback artifact
+        if: steps.sign.outputs.xpi_path == '' && (steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: colonistcoach-unsigned
+          path: web-ext-artifacts/*.zip

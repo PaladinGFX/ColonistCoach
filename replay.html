@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColonistCoach — Replay &amp; Coach Hub</title>
+  <link rel="stylesheet" href="replay.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Saved Replays Library">
+      <div class="sidebar-header">
+        <div class="brand">
+          <img src="icons/icon-48.png" alt="" class="brand-logo" />
+          <div>
+            <h1>ColonistCoach</h1>
+            <p id="library-status" class="brand-sub">Loading library…</p>
+          </div>
+        </div>
+        <div class="library-actions">
+          <label class="btn btn-secondary btn-sm file-btn" title="Import an exported .json replay">
+            Import .json
+            <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+          </label>
+          <button id="btn-refresh-lib" type="button" class="btn btn-secondary btn-sm" title="Refresh saved games">
+            ⟳
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-bar" role="tablist" aria-label="Filter replays by mode">
+        <button type="button" class="filter-chip active" data-filter="all">All</button>
+        <button type="button" class="filter-chip" data-filter="ranked">Ranked</button>
+        <button type="button" class="filter-chip" data-filter="unranked">Unranked</button>
+        <button type="button" class="filter-chip" data-filter="bot">Bot</button>
+        <button type="button" class="filter-chip" data-filter="custom">Custom</button>
+      </div>
+
+      <div id="replay-list" class="replay-list"></div>
+    </aside>
+
+    <main class="stage">
+      <header class="stage-header">
+        <div class="match-headline">
+          <div id="match-title" class="match-title">Select or import a recorded game</div>
+          <div id="match-meta" class="match-meta">Games played on Colonist.io are recorded automatically when WebSocket matches start.</div>
+        </div>
+        <div class="quick-jumps">
+          <button id="btn-jump-start" type="button" class="btn btn-secondary btn-sm">Start</button>
+          <button id="btn-jump-draft" type="button" class="btn btn-secondary btn-sm">Post-Draft</button>
+          <button id="btn-jump-end" type="button" class="btn btn-secondary btn-sm">Final</button>
+        </div>
+      </header>
+
+      <div class="board-wrap">
+        <svg id="replay-board-svg" viewBox="-260 -240 520 480" role="img" aria-label="Catan Board Replay">
+        </svg>
+        <div id="board-hover-pill" class="board-hover-pill hidden"></div>
+      </div>
+
+      <div class="playback-bar">
+        <div class="playback-buttons">
+          <button id="btn-step-first" type="button" class="btn-icon" title="First step">⏮</button>
+          <button id="btn-step-prev" type="button" class="btn-icon" title="Previous step (←)">◀</button>
+          <button id="btn-play-pause" type="button" class="btn btn-primary btn-sm" title="Play / Pause (Space)">▶ Play</button>
+          <button id="btn-step-next" type="button" class="btn-icon" title="Next step (→)">▶</button>
+          <button id="btn-step-last" type="button" class="btn-icon" title="Last step">⏭</button>
+          <button id="btn-speed" type="button" class="btn btn-secondary btn-sm" title="Playback speed">1x</button>
+        </div>
+        <input id="replay-scrubber" type="range" min="0" max="0" value="0" aria-label="Replay step scrubber" />
+        <div id="step-counter" class="step-counter">Step 0 / 0</div>
+      </div>
+    </main>
+
+    <aside class="inspector" aria-label="Coach Export and Analysis">
+      <div class="export-bar">
+        <button id="btn-copy-md" type="button" class="btn btn-primary btn-sm" disabled>
+          Copy LLM Coach Prompt
+        </button>
+        <button id="btn-dl-md" type="button" class="btn btn-secondary btn-sm" disabled>
+          Download .md
+        </button>
+        <button id="btn-dl-json" type="button" class="btn btn-secondary btn-sm" disabled>
+          Download .json
+        </button>
+      </div>
+
+      <div class="inspector-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="timeline">Timeline</button>
+        <button type="button" class="tab-btn" data-tab="draft">Draft</button>
+        <button type="button" class="tab-btn" data-tab="moments">Key Moments</button>
+        <button type="button" class="tab-btn" data-tab="prompt">LLM Prompt</button>
+      </div>
+
+      <div id="inspector-body" class="inspector-body"></div>
+    </aside>
+  </div>
+
+  <script src="replay-engine.js"></script>
+  <script src="replay-db.js"></script>
+  <script src="replay.js"></script>
+</body>
+</html>
