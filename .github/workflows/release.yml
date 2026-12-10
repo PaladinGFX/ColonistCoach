@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - manifest.json
     tags:
       - "v*"
   workflow_dispatch:
@@ -47,8 +45,8 @@ jobs:
             const list = (u.addons && u.addons[addonId] && u.addons[addonId].updates) || [];
             const exists = list.some((x) => String(x.version) === String(version));
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\nalready_published=${exists}\n`);
+            console.log(`Detected version: ${version} (already_published=${exists})`);
           '
-          echo "Detected version: ${{ steps.meta.outputs.version }}"
 
       - name: Sync update_url in manifest.json
         if: steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
@@ -65,54 +63,65 @@ jobs:
             }
           '
 
-      - name: Sign unlisted XPI with Mozilla AMO
-        id: sign
-        if: (steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != ''
+      - name: Sign unlisted XPI with Mozilla AMO (or build unsigned fallback)
+        id: pkg
+        if: steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           mkdir -p web-ext-artifacts
-          npx --yes web-ext sign \
-            --channel=unlisted \
-            --source-dir=. \
-            --artifacts-dir=web-ext-artifacts \
-            --api-key="$AMO_JWT_ISSUER" \
-            --api-secret="$AMO_JWT_SECRET" \
-            --ignore-files ".github/**" "scripts/**" "updates.json" "README.md" ".gitignore" "*.xpi"
-          SIGNED_FILE=$(ls -t web-ext-artifacts/*.xpi | head -n 1)
-          TARGET_FILE="web-ext-artifacts/colonistcoach-${{ steps.meta.outputs.version }}.xpi"
-          if [ "$SIGNED_FILE" != "$TARGET_FILE" ]; then
-            mv "$SIGNED_FILE" "$TARGET_FILE"
+          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+            npx --yes web-ext sign \
+              --channel=unlisted \
+              --source-dir=. \
+              --artifacts-dir=web-ext-artifacts \
+              --api-key="$AMO_JWT_ISSUER" \
+              --api-secret="$AMO_JWT_SECRET" \
+              --ignore-files ".github/**" "scripts/**" "updates.json" "README.md" ".gitignore" "*.xpi"
+            SIGNED_FILE=$(ls -t web-ext-artifacts/*.xpi | head -n 1)
+            TARGET_FILE="web-ext-artifacts/colonistcoach-${{ steps.meta.outputs.version }}.xpi"
+            if [ "$SIGNED_FILE" != "$TARGET_FILE" ]; then
+              mv "$SIGNED_FILE" "$TARGET_FILE"
+            fi
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "xpi_path=$TARGET_FILE" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::AMO_JWT_ISSUER and/or AMO_JWT_SECRET secrets are not set yet. Built unsigned XPI only; add both secrets from addons.mozilla.org API credentials to enable auto-signing & Firefox auto-updates."
+            npx --yes web-ext build \
+              --source-dir=. \
+              --artifacts-dir=web-ext-artifacts \
+              --overwrite-dest \
+              --ignore-files ".github/**" "scripts/**" "updates.json" "README.md" ".gitignore" "*.xpi"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "xpi_path=$TARGET_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Update updates.json feed
-        if: steps.sign.outputs.xpi_path != ''
+        if: steps.pkg.outputs.signed == 'true'
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
           DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/colonistcoach-${VERSION}.xpi"
           node scripts/update-feed.js \
             --version "$VERSION" \
             --url "$DOWNLOAD_URL" \
-            --file "${{ steps.sign.outputs.xpi_path }}"
+            --file "${{ steps.pkg.outputs.xpi_path }}"
 
       - name: Publish GitHub Release
-        if: steps.sign.outputs.xpi_path != ''
+        if: steps.pkg.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${{ steps.meta.outputs.version }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${{ steps.sign.outputs.xpi_path }}" --clobber
+            gh release upload "$TAG" "${{ steps.pkg.outputs.xpi_path }}" --clobber
           else
-            gh release create "$TAG" "${{ steps.sign.outputs.xpi_path }}" \
+            gh release create "$TAG" "${{ steps.pkg.outputs.xpi_path }}" \
               --title "ColonistCoach $TAG" \
               --notes "Automated signed unlisted Firefox extension release for v${{ steps.meta.outputs.version }}."
           fi
 
       - name: Commit updated feed back to main
-        if: steps.sign.outputs.xpi_path != ''
+        if: steps.pkg.outputs.signed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -122,18 +131,8 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Build unsigned XPI artifact when AMO secrets are missing
-        if: (steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')) && (secrets.AMO_JWT_ISSUER == '' || secrets.AMO_JWT_SECRET == '')
-        run: |
-          echo "::notice::AMO_JWT_ISSUER and/or AMO_JWT_SECRET secrets are not set yet. Built unsigned XPI only; add both secrets from addons.mozilla.org API credentials to enable auto-signing & Firefox auto-updates."
-          npx --yes web-ext build \
-            --source-dir=. \
-            --artifacts-dir=web-ext-artifacts \
-            --overwrite-dest \
-            --ignore-files ".github/**" "scripts/**" "updates.json" "README.md" ".gitignore" "*.xpi"
-
       - name: Upload unsigned fallback artifact
-        if: steps.sign.outputs.xpi_path == '' && (steps.meta.outputs.already_published != 'true' || github.event_name != 'push' || startsWith(github.ref, 'refs/tags/'))
+        if: steps.pkg.outputs.signed == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: colonistcoach-unsigned
