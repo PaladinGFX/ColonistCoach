@@ -1,7 +1,13 @@
 {
   "addons": {
     "colonistcoach@paladingfx.addon": {
-      "updates": []
+      "updates": [
+        {
+          "version": "5.0",
+          "update_link": "https://github.com/PaladinGFX/ColonistCoach/releases/download/v5.0/colonistcoach-5.0.xpi",
+          "update_hash": "sha256:117d80233c4c080577d66b71acae40b8d472df219db65ec132b8a69f4b8c71cb"
+        }
+      ]
     }
   }
 }
